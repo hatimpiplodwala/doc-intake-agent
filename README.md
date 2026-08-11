@@ -1,36 +1,90 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Waste document intake
 
-## Getting Started
+Upload a scanned waste transfer note or weighbridge ticket. Claude reads the
+eight fields printed on it, and a separate validation layer decides whether the
+result is a clean record or an exception — with a stated reason for every
+exception.
 
-First, run the development server:
+There is no OCR library. Claude reads the image or PDF directly.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## The pipeline
+
+```text
+upload → extract (Claude) → validate (rules) → clean record | flagged exception
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The two halves are deliberately separate. **Extraction** decides what the
+document says; **validation** decides whether that is usable. Keeping them apart
+is what makes a bad document a reportable exception instead of a silent bad row.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Step | File |
+| --- | --- |
+| The eight fields, defined once | [`lib/schema.ts`](lib/schema.ts) |
+| Send the document to Claude | [`lib/extract.ts`](lib/extract.ts) |
+| Intake rules | [`lib/validate.ts`](lib/validate.ts) |
+| Upload endpoint | [`app/api/extract/route.ts`](app/api/extract/route.ts) |
+| Upload page | [`app/page.tsx`](app/page.tsx) |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Extracted fields
 
-## Learn More
+Carrier name, vehicle plate, waste stream code, gross weight, tare weight, net
+weight, document date, site name.
 
-To learn more about Next.js, take a look at the following resources:
+Every field is **nullable but required**: Claude must return a key for all eight,
+and `null` is the correct answer when a value is absent or illegible. A missing
+field has to look missing — that distinction is what stops one from being
+quietly invented.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The schema is written once in Zod, converted to JSON Schema for the Claude tool
+definition, and used again to re-parse Claude's reply. Tool use is forced, so the
+response is always structured data rather than prose to be scraped.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### Validation rules
 
-## Deploy on Vercel
+- The carrier, plate, waste code, date and site must all be present.
+- There must be a usable weight: a net weight, or both a gross and a tare.
+- No weight may be zero or negative, and tare must be less than gross.
+- Where all three weights are printed, gross − tare must match the printed net
+  within 20 kg — weighbridge tickets round, but a transcription error is larger
+  than that.
+- The date must be a real calendar date, and not in the future.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Claude is told **not** to calculate a missing net weight from gross and tare. If
+it did, the weight check would be comparing the model against its own arithmetic
+and could never fail.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Deliberately not checked: the format of the waste code or the vehicle plate.
+Both are jurisdiction-dependent, and a false exception on a valid document is
+worse than no check at all.
+
+## Running it
+
+```bash
+npm install
+cp .env.example .env.local   # then add your ANTHROPIC_API_KEY
+npm run dev
+```
+
+Open <http://localhost:3000> and upload a PDF, PNG, JPEG, WebP or GIF (20 MB max).
+
+The endpoint can also be called directly:
+
+```bash
+curl -F file=@ticket.pdf http://localhost:3000/api/extract
+```
+
+It returns `{ status, record, issues[] }`, where `status` is `clean` or
+`exception` and each issue names the field, a code, and a message.
+
+```bash
+npm test   # validation rules, 15 cases, no API key or network needed
+```
+
+The validation layer is pure functions over a plain record, so the rules are
+tested offline against fixtures — no mocking of Claude, no API spend to run the
+suite.
+
+## Stack
+
+Next.js (App Router) · TypeScript · Anthropic TypeScript SDK
+(`claude-sonnet-4-6`) · Zod · Tailwind CSS
