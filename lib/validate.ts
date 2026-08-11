@@ -16,7 +16,8 @@ const REQUIRED_FIELDS = [
   "site_name",
 ] as const satisfies readonly (keyof ExtractedFields)[];
 
-const FIELD_LABELS: Record<keyof ExtractedFields, string> = {
+/** Display names, in the order the fields are shown in the UI. */
+export const FIELD_LABELS: Record<keyof ExtractedFields, string> = {
   carrier_name: "Carrier name",
   vehicle_plate: "Vehicle plate",
   waste_stream_code: "Waste stream code",
