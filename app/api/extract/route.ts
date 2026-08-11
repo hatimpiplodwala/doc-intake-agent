@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { SUPPORTED_MEDIA_TYPES, extractFields, isSupportedMediaType } from "@/lib/extract";
+import { validateRecord } from "@/lib/validate";
 
 /** Base64 inflates the payload by about a third, and Claude caps a request at 32 MB. */
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
@@ -43,7 +44,7 @@ export async function POST(request: Request) {
 
   try {
     const fields = await extractFields(Buffer.from(await file.arrayBuffer()), file.type);
-    return NextResponse.json(fields);
+    return NextResponse.json(validateRecord(fields));
   } catch (error) {
     console.error("Extraction failed:", error);
     return NextResponse.json(
