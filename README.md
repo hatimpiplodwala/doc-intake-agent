@@ -133,8 +133,11 @@ itself. Both secrets are declared `sync: false`, meaning Render asks for the
 values and stores them — the blueprint describes the service without containing
 anything private.
 
-**Vercel** builds from the repository directly; the standalone output is ignored
-there, since the platform does its own tracing.
+**Vercel** builds from the repository directly, and [`vercel.json`](vercel.json)
+declares the app as its one web service. Note the condition on `output` in
+[`next.config.ts`](next.config.ts): Vercel runs its own file tracing, and the
+standalone output replaces the trace manifest its build step looks for, so
+standalone is enabled everywhere *except* there.
 
 ## Stack
 

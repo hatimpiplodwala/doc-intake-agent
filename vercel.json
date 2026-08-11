@@ -1,0 +1,9 @@
+{
+  "services": {
+    "web": {
+      "root": "./",
+      "framework": "nextjs"
+    }
+  },
+  "rewrites": [{ "source": "/(.*)", "destination": { "service": "web" } }]
+}
