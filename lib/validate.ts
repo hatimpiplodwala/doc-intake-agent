@@ -5,7 +5,7 @@ import type { ExtractedFields } from "./schema";
  * nearest 10 or 20 kg. This tolerance lets a rounded ticket through while still
  * catching a transcription error.
  */
-export const WEIGHT_TOLERANCE_KG = 20;
+const WEIGHT_TOLERANCE_KG = 20;
 
 /** Fields a waste transfer note must carry to be usable downstream. */
 const REQUIRED_FIELDS = [
