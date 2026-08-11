@@ -110,6 +110,32 @@ The validation layer is pure functions over a plain record, so the rules are
 tested offline against fixtures — no mocking of Claude, no API spend to run the
 suite.
 
+## Deploying
+
+The app is a standard Node server with two secrets, `ANTHROPIC_API_KEY` and
+`DATABASE_URL`, and it runs anywhere that can provide them.
+
+**Docker.** [`next.config.ts`](next.config.ts) sets `output: "standalone"`, so
+the build emits a self-contained server and the final image carries only that —
+no source, no build tooling, no dev dependencies — running as an unprivileged
+user.
+
+```bash
+docker build -t doc-intake-agent .
+docker run -p 3000:3000 --env-file .env.local doc-intake-agent
+```
+
+Secrets are passed in at run time and never baked into the image; `.env*` is in
+[`.dockerignore`](.dockerignore).
+
+**Render** reads [`render.yaml`](render.yaml) and configures the Docker service
+itself. Both secrets are declared `sync: false`, meaning Render asks for the
+values and stores them — the blueprint describes the service without containing
+anything private.
+
+**Vercel** builds from the repository directly; the standalone output is ignored
+there, since the platform does its own tracing.
+
 ## Stack
 
 Next.js (App Router) · TypeScript · Anthropic TypeScript SDK

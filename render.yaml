@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: doc-intake-agent
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /
+    envVars:
+      # sync: false means Render prompts for the value and stores it itself.
+      # Neither secret belongs in this file or in the image.
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
