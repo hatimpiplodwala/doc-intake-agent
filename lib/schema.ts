@@ -68,6 +68,7 @@ export type ExtractedFields = z.infer<typeof extractedFieldsSchema>;
  * JSON Schema derived from the Zod schema above, for the Claude tool definition.
  * `$schema` is dropped because the tool `input_schema` does not use it.
  */
-const { $schema: _unused, ...jsonSchema } = z.toJSONSchema(extractedFieldsSchema);
+const jsonSchema = z.toJSONSchema(extractedFieldsSchema);
+delete jsonSchema.$schema;
 
 export const extractedFieldsJsonSchema = jsonSchema;
