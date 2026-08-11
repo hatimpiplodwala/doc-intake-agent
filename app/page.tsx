@@ -12,13 +12,16 @@ const ACCEPTED_TYPES = "application/pdf,image/png,image/jpeg,image/webp,image/gi
 
 const FIELD_ORDER = Object.keys(FIELD_LABELS) as (keyof ExtractedFields)[];
 
+/** What the route returns: the validation result, plus the stored row's id. */
+type IntakeResponse = ValidationResult & { id: number | null };
+
 function formatValue(field: keyof ExtractedFields, value: string | number | null) {
   if (value === null) return "not on document";
   return field.endsWith("_kg") ? `${value} kg` : String(value);
 }
 
 export default function Home() {
-  const [result, setResult] = useState<ValidationResult | null>(null);
+  const [result, setResult] = useState<IntakeResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -35,7 +38,7 @@ export default function Home() {
       });
       const body = await response.json();
       if (response.ok) {
-        setResult(body as ValidationResult);
+        setResult(body as IntakeResponse);
       } else {
         setError(body.error ?? `Request failed with status ${response.status}.`);
       }
@@ -92,6 +95,9 @@ export default function Home() {
           >
             {result.status}
           </p>
+          <span className="ml-3 text-xs text-zinc-500 dark:text-zinc-400">
+            {result.id === null ? "not stored (no database configured)" : `stored as record #${result.id}`}
+          </span>
 
           <dl className="mt-4 divide-y divide-zinc-200 border-y border-zinc-200 text-sm dark:divide-zinc-800 dark:border-zinc-800">
             {FIELD_ORDER.map((field) => (

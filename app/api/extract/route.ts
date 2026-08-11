@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { saveResult } from "@/lib/db";
 import { SUPPORTED_MEDIA_TYPES, extractFields, isSupportedMediaType } from "@/lib/extract";
 import { validateRecord } from "@/lib/validate";
 
@@ -44,7 +45,12 @@ export async function POST(request: Request) {
 
   try {
     const fields = await extractFields(Buffer.from(await file.arrayBuffer()), file.type);
-    return NextResponse.json(validateRecord(fields));
+    const result = validateRecord(fields);
+    // Deliberately not caught separately: a result that could not be stored has
+    // not been taken in, and the caller should hear about it rather than be
+    // shown a record that only exists on their screen.
+    const id = await saveResult(result, file.name);
+    return NextResponse.json({ id, ...result });
   } catch (error) {
     console.error("Extraction failed:", error);
     return NextResponse.json(

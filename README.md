@@ -24,6 +24,8 @@ is what makes a bad document a reportable exception instead of a silent bad row.
 | Intake rules | [`lib/validate.ts`](lib/validate.ts) |
 | Upload endpoint | [`app/api/extract/route.ts`](app/api/extract/route.ts) |
 | Upload page | [`app/page.tsx`](app/page.tsx) |
+| Store the result | [`lib/db.ts`](lib/db.ts) |
+| Table definition | [`db/schema.sql`](db/schema.sql) |
 
 ### Extracted fields
 
@@ -57,6 +59,25 @@ Deliberately not checked: the format of the waste code or the vehicle plate.
 Both are jurisdiction-dependent, and a false exception on a valid document is
 worse than no check at all.
 
+## Storage
+
+Every result is written to Postgres (Neon), exceptions included — a record that
+failed the intake rules is precisely the one somebody has to review, so the
+table is the exception queue as much as it is the archive.
+
+The eight fields are real columns rather than a JSON blob, so the questions this
+data exists to answer are plain SQL: every exception this week, every load for a
+given vehicle, total tonnage by site.
+
+Two details in [`db/schema.sql`](db/schema.sql) that look wrong until you know why:
+
+- `document_date` is `text`, not `date`. An unreadable or impossible date is an
+  exception we still need on record; a `date` column would reject the insert and
+  lose the row we most wanted to keep.
+- There are no `check` constraints on the weights. Validation already decides
+  what is acceptable and records *why*; a constraint would turn a flagged
+  exception into a failed insert with no explanation.
+
 ## Running it
 
 ```bash
@@ -64,6 +85,11 @@ npm install
 cp .env.example .env.local   # then add your ANTHROPIC_API_KEY
 npm run dev
 ```
+
+For persistence, create a free database at [neon.tech](https://neon.tech), run
+[`db/schema.sql`](db/schema.sql) in its SQL Editor, and put the connection
+string in `DATABASE_URL`. Without it the app still extracts and validates; it
+just reports that the result was not stored.
 
 Open <http://localhost:3000> and upload a PDF, PNG, JPEG, WebP or GIF (20 MB max).
 
